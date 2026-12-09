@@ -25,12 +25,12 @@ impl RgbaIcon {
 
         let width = self.width as usize;
         let row_bytes = width * PIXEL_SIZE;
-        // CreateIcon reads bitmap rows from the bottom. Its one-bit AND mask
-        // uses word-aligned rows and must follow the same order as the BGRA data.
+        // CreateIcon preserves row order for this 32-bit BGRA input. Keep both
+        // the color data and its word-aligned AND mask in renderer order.
         let mask_stride = ((width + 15) / 16) * 2;
         let mut and_mask = vec![0; mask_stride * self.height as usize];
         let mut bgra = Vec::with_capacity(self.rgba.len());
-        for (y, row) in self.rgba.chunks_exact_mut(row_bytes).rev().enumerate() {
+        for (y, row) in self.rgba.chunks_exact_mut(row_bytes).enumerate() {
             for (x, pixel) in row.chunks_exact_mut(PIXEL_SIZE).enumerate() {
                 if pixel[3] == 0 {
                     and_mask[y * mask_stride + x / 8] |= 0x80 >> (x % 8);
@@ -158,5 +158,78 @@ impl Drop for RaiiIcon {
 impl fmt::Debug for WinIcon {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         (*self.inner).fmt(formatter)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::{
+        Graphics::Gdi::{
+            CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetPixel,
+            PatBlt, ReleaseDC, SelectObject, BLACKNESS,
+        },
+        UI::WindowsAndMessaging::{DrawIconEx, DI_NORMAL},
+    };
+
+    #[test]
+    fn native_icon_keeps_top_and_bottom_rows_and_transparency() {
+        let mut rgba = vec![0; 32 * 32 * 4];
+        for y in 0..32 {
+            for x in 0..32 {
+                let pixel = (y * 32 + x) * 4;
+                let color = if y < 16 {
+                    [255, 0, 0, 255]
+                } else {
+                    [0, 0, 255, 255]
+                };
+                rgba[pixel..pixel + 4].copy_from_slice(&color);
+            }
+        }
+        // An asymmetric transparent patch also catches a flipped AND mask.
+        for y in 2..6 {
+            for x in 2..6 {
+                let pixel = (y * 32 + x) * 4;
+                rgba[pixel..pixel + 4].fill(0);
+            }
+        }
+        let icon = WinIcon::from_rgba(rgba, 32, 32).unwrap();
+        // SAFETY: all GDI handles are checked, the selected bitmap lives through
+        // the draw, and the previous object is restored before resources are freed.
+        let (top, bottom, transparent) = unsafe {
+            let screen = GetDC(std::ptr::null_mut());
+            assert!(!screen.is_null());
+            let dc = CreateCompatibleDC(screen);
+            let bitmap = CreateCompatibleBitmap(screen, 32, 32);
+            assert!(!dc.is_null() && !bitmap.is_null());
+            let previous = SelectObject(dc, bitmap);
+            assert_ne!(PatBlt(dc, 0, 0, 32, 32, BLACKNESS), 0);
+            assert_ne!(
+                DrawIconEx(
+                    dc,
+                    0,
+                    0,
+                    icon.as_raw_handle(),
+                    32,
+                    32,
+                    0,
+                    std::ptr::null_mut(),
+                    DI_NORMAL
+                ),
+                0
+            );
+            let pixels = (GetPixel(dc, 8, 8), GetPixel(dc, 8, 24), GetPixel(dc, 3, 3));
+            SelectObject(dc, previous);
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            pixels
+        };
+        assert_eq!(top, 0x000000ff, "top row must stay red");
+        assert_eq!(bottom, 0x00ff0000, "bottom row must stay blue");
+        assert_eq!(
+            transparent, 0,
+            "transparent top patch must show the background"
+        );
     }
 }
