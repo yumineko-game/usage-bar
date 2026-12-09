@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ProviderGrid from "./ProviderGrid";
 import { providerPlaceholder } from "../lib/trayProviders";
@@ -89,4 +89,16 @@ describe("ProviderGrid", () => {
     expect(element).not.toHaveAttribute("data-tab-layout");
     expect(container.querySelector(".provider-grid__icon-overview")?.textContent).toBe("⊞");
   });
+});
+
+it("persists dragged provider order and releases the flyout gesture on drop", () => {
+  const onReorder = vi.fn();
+  const onGestureEnd = vi.fn();
+  const view = render(<ProviderGrid providers={providers} selectedProviderId={null} showAsUsed={false} onSelect={() => {}} onReorder={onReorder} onGestureEnd={onGestureEnd} />);
+  const dataTransfer = { effectAllowed: "", dropEffect: "", setData: vi.fn() };
+  fireEvent.dragStart(view.getByRole("button", { name: "Claude" }), { dataTransfer });
+  fireEvent.dragOver(view.getByRole("button", { name: "Codex" }), { dataTransfer });
+  fireEvent.drop(view.getByRole("button", { name: "Codex" }), { dataTransfer });
+  expect(onReorder).toHaveBeenCalledWith(["claude", "codex"]);
+  expect(onGestureEnd).toHaveBeenCalled();
 });

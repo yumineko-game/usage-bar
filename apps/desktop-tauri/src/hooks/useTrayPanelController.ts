@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { BootstrapState, TrayPanelStyle } from "../types/bridge";
 import {
+  beginFlyoutGesture,
+  endFlyoutGesture,
+  reorderProviders,
   dismissTrayPanel,
   getSystemAccentColor,
   openSettingsWindow,
@@ -270,6 +273,16 @@ export function useTrayPanelController(state: BootstrapState) {
     selectedProviderId,
     onSelect: handleGridClick,
   });
+  const handleReorder = useCallback((orderedIds: string[]) => {
+    void reorderProviders(orderedIds).catch(() => {});
+  }, []);
+  const handleGestureStart = useCallback(() => {
+    void beginFlyoutGesture().catch(() => {});
+  }, []);
+  const handleGestureEnd = useCallback(() => {
+    void endFlyoutGesture().catch(() => {});
+  }, []);
+
   const revealClassName = `tray-panel-reveal${layoutReady ? " tray-panel-reveal--ready" : ""}`;
 
   return {
@@ -299,6 +312,9 @@ export function useTrayPanelController(state: BootstrapState) {
     openRelease,
     openSettings,
     handleGridClick,
+    handleReorder,
+    handleGestureStart,
+    handleGestureEnd,
     revealClassName,
   };
 }

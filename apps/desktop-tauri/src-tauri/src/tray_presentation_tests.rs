@@ -1712,3 +1712,25 @@ fn named_extra_metric_never_labels_another_provider_or_an_unknown_id() {
         None
     );
 }
+
+#[test]
+fn five_hour_meter_precedes_weekly_even_when_weekly_is_selected() {
+    for provider in [ProviderId::Codex, ProviderId::Claude] {
+        let mut settings = used_view_settings();
+        settings.set_provider_metric(provider, MetricPreference::Weekly);
+        let mut snapshot = fake_snapshot_with(
+            provider.cli_name(),
+            "Provider",
+            20.0,
+            Some(80.0),
+            None,
+            None,
+        );
+        snapshot.primary.window_minutes = Some(300);
+        snapshot.secondary.as_mut().unwrap().window_minutes = Some(10080);
+        assert_eq!(
+            selected_tray_percents(&snapshot, &settings),
+            (20.0, Some(80.0))
+        );
+    }
+}

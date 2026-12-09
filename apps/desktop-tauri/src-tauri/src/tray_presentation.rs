@@ -720,8 +720,16 @@ fn selected_tray_percents_at(
     settings: &Settings,
     now: DateTime<Utc>,
 ) -> (f64, Option<f64>) {
-    let (selected, companion) =
+    let (mut selected, mut companion) =
         crate::usage_metric::selected_usage_icon_windows_at(snapshot, settings, now);
+    // Keep paired quota meters in chronological order even when Automatic
+    // selects the weekly window as the most urgent metric.
+    if let Some(other) = companion.as_mut()
+        && selected.window_minutes == Some(10080)
+        && other.window_minutes == Some(300)
+    {
+        std::mem::swap(&mut selected, other);
+    }
     let primary = if crate::usage_metric::selected_named_extra_is_unknown(snapshot, settings) {
         codexbar::tray::UNKNOWN_PERCENT
     } else {

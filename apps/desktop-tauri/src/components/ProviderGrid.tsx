@@ -148,6 +148,7 @@ export default function ProviderGrid({
               ? (e) => {
                   setDragId(p.providerId);
                   e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", p.providerId);
                 }
               : undefined
           }
@@ -166,6 +167,7 @@ export default function ProviderGrid({
               ? (e) => {
                   e.preventDefault();
                   applyReorder(p.providerId);
+                  onGestureEnd?.();
                   endDrag();
                 }
               : undefined

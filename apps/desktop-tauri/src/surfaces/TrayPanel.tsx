@@ -36,6 +36,9 @@ export default function TrayPanel({ state }: { state: BootstrapState }) {
     openRelease,
     openSettings,
     handleGridClick,
+    handleReorder,
+    handleGestureStart,
+    handleGestureEnd,
     revealClassName,
   } = useTrayPanelController(state);
   const surfaceStyle = {
@@ -104,6 +107,9 @@ export default function TrayPanel({ state }: { state: BootstrapState }) {
           expanded={gridExpanded}
           onExpandedChange={setGridExpanded}
           onSelect={handleGridClick}
+          onReorder={handleReorder}
+          onGestureStart={handleGestureStart}
+          onGestureEnd={handleGestureEnd}
         />
         <div className="provider-grid__divider" />
         <div className="menu-stack">
